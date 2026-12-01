@@ -1,0 +1,399 @@
+{
+  "effective": "2026-12-01T00:00:00Z",
+  "request": {
+    "query": "bread rye",
+    "district": "north",
+    "pickup": "2026-12-01T09:30:00Z",
+    "servings": 3,
+    "at": "2026-12-01T08:00:00Z"
+  },
+  "degraded": {
+    "query": "bread rye",
+    "district": "north",
+    "pickup": "2026-12-01T22:00:00Z",
+    "servings": 12,
+    "at": "2026-12-01T08:00:00Z"
+  },
+  "channels": {
+    "bakery_intent": [
+      {
+        "id": "north-bread",
+        "term": "bread",
+        "replacement": "loaf",
+        "district": "north",
+        "max_party": 6
+      },
+      {
+        "id": "east-bun",
+        "term": "bread",
+        "replacement": "bun",
+        "district": "east",
+        "max_party": 8
+      },
+      {
+        "id": "invalid-0",
+        "term": null,
+        "replacement": "loaf",
+        "district": "north",
+        "max_party": 6
+      },
+      {
+        "id": "expired-feed-0",
+        "term": "bread",
+        "replacement": "loaf",
+        "district": "north",
+        "max_party": 6,
+        "starts": "2026-12-02T08:00:00Z",
+        "ends": "2026-12-01T08:00:00Z"
+      },
+      {
+        "id": "ambiguous-0",
+        "term": "bread",
+        "replacement": "loaf",
+        "district": "north",
+        "max_party": 6
+      },
+      {
+        "id": "ambiguous-0",
+        "term": "bread",
+        "replacement": "loaf",
+        "district": "north",
+        "max_party": 6,
+        "operation": "remove"
+      }
+    ],
+    "pastry_terms": [
+      {
+        "id": "loaf",
+        "sku": "rye-set",
+        "district": "north",
+        "terms": [
+          "rye",
+          "loaf",
+          "loaf"
+        ],
+        "servings": 3,
+        "strength": 1
+      },
+      {
+        "id": "rolls",
+        "sku": "roll-tray",
+        "district": "north",
+        "terms": [
+          "loaf"
+        ],
+        "servings": 4,
+        "strength": 1
+      },
+      {
+        "id": "east",
+        "sku": "east-set",
+        "district": "east",
+        "terms": [
+          "rye",
+          "loaf"
+        ],
+        "servings": 3,
+        "strength": 10
+      },
+      {
+        "id": "invalid-1",
+        "sku": null,
+        "district": "north",
+        "terms": [
+          "rye",
+          "loaf",
+          "loaf"
+        ],
+        "servings": 3,
+        "strength": 1
+      },
+      {
+        "id": "expired-feed-1",
+        "sku": "rye-set",
+        "district": "north",
+        "terms": [
+          "rye",
+          "loaf",
+          "loaf"
+        ],
+        "servings": 3,
+        "strength": 1,
+        "starts": "2026-12-02T08:00:00Z",
+        "ends": "2026-12-01T08:00:00Z"
+      },
+      {
+        "id": "ambiguous-1",
+        "sku": "rye-set",
+        "district": "north",
+        "terms": [
+          "rye",
+          "loaf",
+          "loaf"
+        ],
+        "servings": 3,
+        "strength": 1
+      },
+      {
+        "id": "ambiguous-1",
+        "sku": "rye-set",
+        "district": "north",
+        "terms": [
+          "rye",
+          "loaf",
+          "loaf"
+        ],
+        "servings": 3,
+        "strength": 1,
+        "operation": "remove"
+      }
+    ],
+    "neighborhood_picks": [
+      {
+        "id": "loaf-orders",
+        "sku": "rye-set",
+        "district": "north",
+        "orders": 11,
+        "availability": true,
+        "observed": "2026-12-01T07:50:00Z"
+      },
+      {
+        "id": "brioche-orders",
+        "sku": "roll-tray",
+        "district": "north",
+        "orders": 14,
+        "availability": true,
+        "observed": "2026-12-01T07:50:00Z"
+      },
+      {
+        "id": "invalid-location",
+        "sku": "missing",
+        "district": "east",
+        "orders": 999,
+        "availability": true,
+        "observed": "2026-12-01T07:50:00Z"
+      },
+      {
+        "id": "invalid-2",
+        "sku": null,
+        "district": "north",
+        "orders": 11,
+        "availability": true,
+        "observed": "2026-12-01T07:50:00Z"
+      },
+      {
+        "id": "expired-feed-2",
+        "sku": "rye-set",
+        "district": "north",
+        "orders": 11,
+        "availability": true,
+        "observed": "2026-12-01T07:50:00Z",
+        "starts": "2026-12-02T08:00:00Z",
+        "ends": "2026-12-01T08:00:00Z"
+      },
+      {
+        "id": "ambiguous-2",
+        "sku": "rye-set",
+        "district": "north",
+        "orders": 11,
+        "availability": true,
+        "observed": "2026-12-01T07:50:00Z"
+      },
+      {
+        "id": "ambiguous-2",
+        "sku": "rye-set",
+        "district": "north",
+        "orders": 11,
+        "availability": true,
+        "observed": "2026-12-01T07:50:00Z",
+        "operation": "remove"
+      }
+    ],
+    "shelf_availability": [
+      {
+        "id": "rye-stock",
+        "sku": "rye-set",
+        "cabinet": "n-02",
+        "units": 6,
+        "opens": "2026-12-01T07:50:00Z",
+        "usable_until": "2026-12-01T11:00:00Z",
+        "suspended": false
+      },
+      {
+        "id": "roll-stock",
+        "sku": "roll-tray",
+        "cabinet": "n-03",
+        "units": 4,
+        "opens": "2026-12-01T07:50:00Z",
+        "usable_until": "2026-12-01T10:00:00Z",
+        "suspended": false
+      },
+      {
+        "id": "invalid-3",
+        "sku": null,
+        "cabinet": "n-02",
+        "units": 6,
+        "opens": "2026-12-01T07:50:00Z",
+        "usable_until": "2026-12-01T11:00:00Z",
+        "suspended": false
+      },
+      {
+        "id": "expired-feed-3",
+        "sku": "rye-set",
+        "cabinet": "n-02",
+        "units": 6,
+        "opens": "2026-12-01T07:50:00Z",
+        "usable_until": "2026-12-01T11:00:00Z",
+        "suspended": false,
+        "starts": "2026-12-02T08:00:00Z",
+        "ends": "2026-12-01T08:00:00Z"
+      },
+      {
+        "id": "ambiguous-3",
+        "sku": "rye-set",
+        "cabinet": "n-02",
+        "units": 6,
+        "opens": "2026-12-01T07:50:00Z",
+        "usable_until": "2026-12-01T11:00:00Z",
+        "suspended": false
+      },
+      {
+        "id": "ambiguous-3",
+        "sku": "rye-set",
+        "cabinet": "n-02",
+        "units": 6,
+        "opens": "2026-12-01T07:50:00Z",
+        "usable_until": "2026-12-01T11:00:00Z",
+        "suspended": false,
+        "operation": "remove"
+      }
+    ],
+    "sku_holds": [
+      {
+        "id": "existing-loaf",
+        "sku": "rye-set",
+        "cabinet": "n-02",
+        "units": 1,
+        "released": false,
+        "hold_until": "2026-12-01T23:59:00Z"
+      },
+      {
+        "id": "other-cabinet",
+        "sku": "roll-tray",
+        "cabinet": "n-05",
+        "units": 4,
+        "released": false,
+        "hold_until": "2026-12-01T23:59:00Z"
+      },
+      {
+        "id": "invalid-4",
+        "sku": null,
+        "cabinet": "n-02",
+        "units": 1,
+        "released": false,
+        "hold_until": "2026-12-01T23:59:00Z"
+      },
+      {
+        "id": "expired-feed-4",
+        "sku": "rye-set",
+        "cabinet": "n-02",
+        "units": 1,
+        "released": false,
+        "hold_until": "2026-12-01T23:59:00Z",
+        "starts": "2026-12-02T08:00:00Z",
+        "ends": "2026-12-01T08:00:00Z"
+      },
+      {
+        "id": "ambiguous-4",
+        "sku": "rye-set",
+        "cabinet": "n-02",
+        "units": 1,
+        "released": false,
+        "hold_until": "2026-12-01T23:59:00Z"
+      },
+      {
+        "id": "ambiguous-4",
+        "sku": "rye-set",
+        "cabinet": "n-02",
+        "units": 1,
+        "released": false,
+        "hold_until": "2026-12-01T23:59:00Z",
+        "operation": "remove"
+      }
+    ],
+    "pickup_quote": [
+      {
+        "id": "rack-a",
+        "cabinet": "n-02",
+        "enabled": true,
+        "location": "北入口二柜",
+        "grace": 15
+      },
+      {
+        "id": "rack-b",
+        "cabinet": "n-03",
+        "enabled": true,
+        "location": "北入口三柜",
+        "grace": 10
+      },
+      {
+        "id": "invalid-5",
+        "cabinet": null,
+        "enabled": true,
+        "location": "北入口二柜",
+        "grace": 15
+      },
+      {
+        "id": "expired-feed-5",
+        "cabinet": "n-02",
+        "enabled": true,
+        "location": "北入口二柜",
+        "grace": 15,
+        "starts": "2026-12-02T08:00:00Z",
+        "ends": "2026-12-01T08:00:00Z"
+      },
+      {
+        "id": "ambiguous-5",
+        "cabinet": "n-02",
+        "enabled": true,
+        "location": "北入口二柜",
+        "grace": 15
+      },
+      {
+        "id": "ambiguous-5",
+        "cabinet": "n-02",
+        "enabled": true,
+        "location": "北入口二柜",
+        "grace": 15,
+        "operation": "remove"
+      }
+    ]
+  },
+  "change": {
+    "channel": "shelf_availability",
+    "publication": {
+      "revision": "roll-temp-stop",
+      "effective": "2026-12-01T08:01:00Z",
+      "expected": "baseline",
+      "mode": "delta",
+      "rows": [
+        {
+          "id": "roll-stock",
+          "sku": "roll-tray",
+          "cabinet": "n-03",
+          "units": 4,
+          "opens": "2026-12-01T07:50:00Z",
+          "usable_until": "2026-12-01T10:00:00Z",
+          "suspended": true
+        }
+      ]
+    },
+    "rollback": {
+      "revision": "baseline",
+      "expected": "roll-temp-stop",
+      "effective": "2026-12-01T08:02:00Z"
+    },
+    "after": "2026-12-01T08:01:00Z",
+    "restored": "2026-12-01T08:02:00Z"
+  }
+}

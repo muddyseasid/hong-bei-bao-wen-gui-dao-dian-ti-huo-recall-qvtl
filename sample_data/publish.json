@@ -1,0 +1,17 @@
+{
+  "revision": "roll-temp-stop",
+  "effective": "2026-12-01T08:01:00Z",
+  "expected": "baseline",
+  "mode": "delta",
+  "rows": [
+    {
+      "id": "roll-stock",
+      "sku": "roll-tray",
+      "cabinet": "n-03",
+      "units": 4,
+      "opens": "2026-12-01T07:50:00Z",
+      "usable_until": "2026-12-01T10:00:00Z",
+      "suspended": true
+    }
+  ]
+}

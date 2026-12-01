@@ -1,0 +1,7 @@
+{
+  "query": "bread rye",
+  "district": "north",
+  "pickup": "2026-12-01T09:30:00Z",
+  "servings": 3,
+  "at": "2026-12-01T08:00:00Z"
+}
