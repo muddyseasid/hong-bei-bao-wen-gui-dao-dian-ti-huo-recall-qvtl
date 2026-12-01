@@ -23,4 +23,5 @@ def evaluate(rows, request, upstream, at):
     precedence = {sku: position for position, sku in enumerate(habit)}
     blended.sort(key=lambda sku: (-score[sku], precedence.get(sku, len(habit)), sku))
     return outcome(blended, reasons=lexical['reasons'], history=habit, fused=score,
+                   pack_servings=lexical.get('pack_servings', {}),
                    servings=lexical['servings'], pickup=lexical['pickup'])

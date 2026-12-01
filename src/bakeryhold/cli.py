@@ -32,6 +32,16 @@ def parser():
     history.add_argument('channel', choices=CHANNELS)
     receipt = commands.add_parser('receipt', help='read an existing decision receipt')
     receipt.add_argument('identifier')
+    conf = commands.add_parser('confirm', help='commit one quoted candidate as a party plan')
+    conf.add_argument('party')
+    conf.add_argument('--plan', type=int, required=True)
+    conf.add_argument('--input', help='request JSON file or - for stdin; bundled request by default')
+    swap = commands.add_parser('switch', help='move a party to another candidate, keeping the old plan on failure')
+    swap.add_argument('party')
+    swap.add_argument('--plan', type=int, required=True)
+    swap.add_argument('--input', help='request JSON file or - for stdin; the confirmed request by default')
+    show = commands.add_parser('party', help='read the confirmed plan and its retained previous plan')
+    show.add_argument('party')
     return root
 
 
@@ -46,6 +56,14 @@ def execute(options):
         return {'channel': options.channel, 'publications': store.history(options.channel)}
     if options.command == 'receipt':
         return store.receipt(options.identifier)
+    if options.command == 'confirm':
+        request = object_file(options.input) if options.input else fixture()['request']
+        return store.confirm(options.party, request, {'plan': options.plan})
+    if options.command == 'switch':
+        request = object_file(options.input) if options.input else None
+        return store.switch(options.party, request, {'plan': options.plan})
+    if options.command == 'party':
+        return store.party(options.party)
     return getattr(store, options.command)(options.channel, object_file(options.input))
 
 

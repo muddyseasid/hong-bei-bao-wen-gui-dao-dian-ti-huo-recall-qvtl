@@ -53,6 +53,25 @@ def decision(request: dict):
     return store().decide(request)
 
 
+@app.post('/api/parties/{identifier}/confirm')
+def confirm(identifier: str, envelope: dict):
+    if 'request' not in envelope or 'plan' not in envelope:
+        raise ValueError('confirm needs the request and a plan index')
+    return store().confirm(identifier, envelope['request'], envelope)
+
+
+@app.post('/api/parties/{identifier}/switch')
+def switch(identifier: str, envelope: dict):
+    if 'plan' not in envelope:
+        raise ValueError('switch needs a plan index')
+    return store().switch(identifier, envelope.get('request'), envelope)
+
+
+@app.get('/api/parties/{identifier}')
+def party(identifier: str):
+    return store().party(identifier)
+
+
 @app.post('/api/channels/{channel}/browse')
 def browse(channel: str, options: dict):
     return store().browse(channel, options)

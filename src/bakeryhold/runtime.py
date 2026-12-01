@@ -1,3 +1,4 @@
+from collections import Counter
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -51,6 +52,11 @@ CREATE INDEX IF NOT EXISTS publication_lookup
     ON publications(channel, effective DESC, sequence DESC);
 CREATE TABLE IF NOT EXISTS decisions (
     id TEXT PRIMARY KEY, observed TEXT NOT NULL, payload TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS parties (
+    id TEXT PRIMARY KEY, request TEXT NOT NULL, plan TEXT NOT NULL,
+    previous TEXT, claims TEXT NOT NULL, confirmed TEXT NOT NULL,
+    updated TEXT NOT NULL
 );
 '''
 
@@ -225,27 +231,11 @@ class Registry:
     def decide(self, request, *, retain=True):
         if not isinstance(request, dict):
             raise ValueError('request must be a JSON object')
-        at = instant(request.get('at', utc_now()))
         with closing(self.connect()) as connection:
             connection.execute('BEGIN')
-            context = {}
-            dependencies = {}
-            trace = []
-            for channel, stage in self.stages.items():
-                active = self.current(connection, channel, at)
-                if active is None:
-                    return {'status': 'unavailable', 'reason': 'no_effective_revision', 'channel': channel, 'at': at}
-                revision = self.revision(connection, channel, active['revision'])
-                rows = json.loads(revision['records'])
-                consumed = {name: dependencies[name] for name in stage.UPSTREAM}
-                result = stage.run(rows, request, context, at)
-                dependency = digest([channel, active['sequence'], revision['content_hash'], consumed, result])
-                dependencies[channel] = dependency
-                trace.append({'channel': channel, 'revision': active['revision'], 'activation': active['sequence'],
-                              'depends_on': consumed, 'fingerprint': dependency,
-                              'quarantined': len(json.loads(revision['rejected']))})
-                context[channel] = result
-        decision = {'status': 'served', 'at': at, 'trace': trace, 'result': result}
+            decision = self._judge(connection, request)
+        if decision['status'] != 'served':
+            return decision
         if retain:
             decision['receipt'] = uuid.uuid4().hex
             with self.write() as connection:
@@ -259,3 +249,170 @@ class Registry:
             if row is None:
                 raise Missing('receipt is unavailable')
             return json.loads(row['payload'])
+
+    def _judge(self, connection, request):
+        """Run every stage over one read snapshot and return the decision envelope."""
+        at = instant(request.get('at', utc_now()))
+        context, dependencies, trace = {}, {}, []
+        for channel, stage in self.stages.items():
+            active = self.current(connection, channel, at)
+            if active is None:
+                return {'status': 'unavailable', 'reason': 'no_effective_revision', 'channel': channel, 'at': at}
+            revision = self.revision(connection, channel, active['revision'])
+            rows = json.loads(revision['records'])
+            consumed = {name: dependencies[name] for name in stage.UPSTREAM}
+            result = stage.run(rows, request, context, at)
+            dependency = digest([channel, active['sequence'], revision['content_hash'], consumed, result])
+            dependencies[channel] = dependency
+            trace.append({'channel': channel, 'revision': active['revision'], 'activation': active['sequence'],
+                          'depends_on': consumed, 'fingerprint': dependency,
+                          'quarantined': len(json.loads(revision['rejected']))})
+            context[channel] = result
+        return {'status': 'served', 'at': at, 'trace': trace, 'result': result}
+
+    def _claimed(self, connection, excluding=None):
+        """Cabinet stock already committed by other parties, keyed by lot."""
+        taken = Counter()
+        for row in connection.execute('SELECT id,claims FROM parties').fetchall():
+            if row['id'] == excluding:
+                continue
+            for claim in json.loads(row['claims']):
+                taken[claim['lot']] += claim['units']
+        return taken
+
+    def _party(self, connection, identifier):
+        row = connection.execute('SELECT * FROM parties WHERE id=?', (identifier,)).fetchone()
+        return row
+
+    def _reserve(self, candidate, taken):
+        """Reject a candidate whose lots are already counted elsewhere; whole packs only."""
+        claims = []
+        for batch in candidate['items']:
+            claim = {'sku': batch['sku'], 'cabinet': batch['cabinet'], 'lot': batch['lot'],
+                     'units': batch['units'], 'servings': batch['servings']}
+            if claim['units'] <= 0 or claim['units'] > batch['units'] + batch['spare_units']:
+                return None
+            if taken[claim['lot']] + claim['units'] > batch['units'] + batch['spare_units']:
+                return None
+            claims.append(claim)
+        return claims
+
+    @staticmethod
+    def _confirmation(identifier, index, candidate):
+        return {'party': identifier, 'candidate': index, 'items': candidate['items'],
+                'cabinets': candidate.get('cabinets', []), 'servings': candidate['servings'],
+                'at': utc_now()}
+
+    def _retained(self, identifier, previous, reason, existing):
+        return {'party': identifier, 'plan': previous, 'previous': None, 'retained': True,
+                'reason': reason, 'confirmed': json.loads(existing['confirmed'])}
+
+    def _finish(self, state, decision):
+        return dict(state, receipt=self._remember(dict(state, decision=decision)))
+
+    def confirm(self, identifier, request, choice):
+        """Commit one candidate as the party plan; never double-count a cabinet lot."""
+        if not isinstance(identifier, str) or not identifier.strip() or len(identifier) > 96:
+            raise ValueError('party must be nonempty text up to 96 characters')
+        if not isinstance(choice, dict) or type(choice.get('plan')) is not int or choice['plan'] < 0:
+            raise ValueError('plan must be a non-negative candidate index')
+        index = choice['plan']
+        stored = json.loads(canonical(request))
+        outcome = None
+        with self.write() as connection:
+            existing = self._party(connection, identifier)
+            previous = json.loads(existing['plan']) if existing else None
+            claimed = self._claimed(connection, excluding=identifier)
+            decision = self._judge(connection, stored)
+            if decision['status'] != 'served':
+                raise ValueError(f'quote unavailable from {decision.get("channel")}')
+            plans = decision['result'].get('plans') or []
+            if not decision['result'].get('complete') or not plans:
+                raise ValueError('quote has no complete executable plan')
+            if index >= len(plans):
+                raise Conflict(f'table assignment {index} was not offered for this request')
+            candidate = plans[index]
+            claims = self._reserve(candidate, claimed)
+            if claims is None:
+                if previous is None:
+                    raise Conflict('cabinet stock already claimed; no earlier plan to keep')
+                outcome = self._retained(identifier, previous, 'cabinet_stock_claimed', existing)
+            else:
+                confirmation = self._confirmation(identifier, index, candidate)
+                record = canonical({'request': stored})
+                if existing is None:
+                    connection.execute(
+                        'INSERT INTO parties VALUES(?,?,?,?,?,?,?)',
+                        (identifier, record, canonical(candidate), None, canonical(claims),
+                         canonical(confirmation), utc_now()),
+                    )
+                else:
+                    connection.execute(
+                        'UPDATE parties SET request=?, plan=?, previous=?, claims=?, confirmed=?, updated=? WHERE id=?',
+                        (record, canonical(candidate), canonical(previous) if previous is not None else None,
+                         canonical(claims), canonical(confirmation), utc_now(), identifier),
+                    )
+                outcome = {'party': identifier, 'plan': candidate, 'previous': previous,
+                           'retained': False, 'confirmed': confirmation}
+        return self._finish(outcome, decision)
+
+    def switch(self, identifier, request, choice):
+        """Move the party to another candidate; keep the previous executable plan on any failure."""
+        if not isinstance(choice, dict) or type(choice.get('plan')) is not int or choice['plan'] < 0:
+            raise ValueError('plan must be a non-negative candidate index')
+        index = choice['plan']
+        with self.write() as connection:
+            existing = self._party(connection, identifier)
+            if existing is None:
+                raise Missing('party has no confirmed plan')
+            stored = {'request': json.loads(canonical(request))} if request else json.loads(existing['request'])
+            previous = json.loads(existing['plan'])
+            decision = self._judge(connection, stored['request'])
+            plans = (decision.get('result') or {}).get('plans') or [] if decision['status'] == 'served' else []
+            reason = None
+            if not plans or index >= len(plans) or not decision['result'].get('complete'):
+                reason = 'no_executable_alternative'
+            else:
+                candidate = plans[index]
+                # A replacement may not promise a later collect-by time than the one already accepted.
+                accepted = max((datetime.fromisoformat(batch['collect_before'])
+                                for batch in previous['items']), default=None)
+                if accepted is not None and any(
+                    datetime.fromisoformat(batch['collect_before']) > accepted
+                    for batch in candidate['items']
+                ):
+                    reason = 'collect_time_exceeds_promise'
+                else:
+                    claims = self._reserve(candidate, self._claimed(connection, excluding=identifier))
+                    if claims is None:
+                        reason = 'cabinet_stock_claimed'
+            if reason is None:
+                confirmation = self._confirmation(identifier, index, candidate)
+                connection.execute(
+                    'UPDATE parties SET plan=?, previous=?, claims=?, confirmed=?, updated=? WHERE id=?',
+                    (canonical(candidate), canonical(previous), canonical(claims),
+                     canonical(confirmation), utc_now(), identifier),
+                )
+                outcome = {'party': identifier, 'plan': candidate, 'previous': previous,
+                           'retained': False, 'confirmed': confirmation}
+            else:
+                outcome = self._retained(identifier, previous, reason, existing)
+        return self._finish(outcome, decision)
+
+    def _remember(self, payload):
+        """Persist an audit receipt in its own write; caller is already outside a transaction."""
+        identifier = uuid.uuid4().hex
+        with self.write() as connection:
+            connection.execute('INSERT INTO decisions VALUES(?,?,?)',
+                               (identifier, utc_now(), canonical(payload)))
+        return identifier
+
+    def party(self, identifier):
+        with closing(self.connect()) as connection:
+            row = self._party(connection, identifier)
+            if row is None:
+                raise Missing('party has no confirmed plan')
+            return {'party': row['id'], 'plan': json.loads(row['plan']),
+                    'previous': json.loads(row['previous']) if row['previous'] else None,
+                    'confirmed': json.loads(row['confirmed']) if row['confirmed'] else None,
+                    'claims': json.loads(row['claims']), 'updated': row['updated']}

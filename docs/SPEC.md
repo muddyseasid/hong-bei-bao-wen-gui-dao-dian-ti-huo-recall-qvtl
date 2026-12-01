@@ -22,9 +22,29 @@
 | `shelf_availability` | `sku` text, `cabinet` text, `units` integer, `opens` instant, `usable_until` instant, `suspended` flag | 保温失效时点为开区间，过点后禁售；断货和暂停不得被召回分数抵消。 |
 | `sku_holds` | `sku` text, `cabinet` text, `units` integer, `released` flag, `hold_until` instant | 在同柜 SKU 下扣除尚未释放的有效预订量。 |
 | `pickup_quote` | `cabinet` text, `enabled` flag, `location` text, `grace` integer | 把当前可提货柜的截止时间与剩余量写入限额回单。 |
-
 ## 输出
 
 `status=served` 表示已完成裁决。业务空集仍返回一份回执。`result.items` 为按业务顺序选出的对象，`result.reasons` 逐项说明排除或降级。缺失生效版本时返回 `unavailable`，写入遇到过期的 `expected` 返回 HTTP 409。
 
 样例中混入缺字段、空区间和同 ID 上下游冲突。查询使用干净的有效行，隔离内容可通过来源历史回查。
+
+## 可执行取货清单
+
+`servings` 是整桌人数，单件装的 `servings` 是每份点心的人数份量。单份小于人数并不代表不可用：`pickup_quote` 会按整份装拼合，把`份数 × 每份人数`相加达到人数才算完整。
+
+- `result.complete` 为 `false` 表示任何拼法都不够人数；`short_servings` 给出缺口。
+- `result.plans` 是互斥候选，每个都够人数：整份装走单柜（少跑柜、可能超过人数），或小份拼桌（更贴人数、会分散取货）。
+- 每个批次给出 `pack_servings`、`units` 与 `servings`，`spare_units` 是该柜该批次的剩余份数。
+- `collect_before` 既不晚于请求承诺的 `pickup`，也不晚于 `usable_until`。
+
+## 确认与换柜
+
+| 入口 | 作用 |
+|---|---|
+| `POST /api/parties/{party}/confirm` | 原子地占用某个候选并落库，正文含 `request` 和 `plan` 索引 |
+| `POST /api/parties/{party}/switch` | 换到另一个候选；无法执行时保留上一版可执行清单 |
+| `GET /api/parties/{party}` | 查看当前清单与被保留的上一版 |
+
+CLI 对应 `confirm <party> --plan N --input`、`switch <party> --plan N`、`party <party>`。
+
+同一批柜存（以 `lot` 标识）在所有已确认清单中只计一次：并发确认同一批次时只有一个成功，另一个得到 409。换柜或换店失败（候选消失、柜存已被占、取货时刻晚于已接受承诺）时不覆盖旧清单，`retained=true` 并给出原因，旧清单仍可执行。
